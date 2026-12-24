@@ -193,15 +193,21 @@ async function startCam() {
   }
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   const tries = [
+    {facingMode: {ideal: "environment"}, width: {ideal: 1280}, height: {ideal: 1280}},
+    {facingMode: {ideal: "environment"}, width: {ideal: 960}, height: {ideal: 1280}}, // 上が横長で返ってきたとき用（縦向きの1280）
     {facingMode: {ideal: "environment"}, width: {ideal: 720}, height: {ideal: 960}},
     {facingMode: {ideal: "environment"}},
     true
   ];
   let err = null;
-  for (const v of tries) {
+  for (let ti = 0; ti < tries.length; ti++) {
+    const v = tries[ti];
     try {
       stream = await navigator.mediaDevices.getUserMedia({video: v, audio: false});
       $("video").srcObject = stream; await $("video").play();
+      for (let k = 0; k < 20 && !$("video").videoWidth; k++) await new Promise(r => setTimeout(r, 50));
+      const w = $("video").videoWidth, h = $("video").videoHeight;
+      if (ti === 0 && w > h && innerHeight > innerWidth) { stream.getTracks().forEach(t => t.stop()); stream = null; continue; } // 横長で来たら縦向きの指定でやり直す
       err = null; break;
     } catch (e) {
       err = e;
@@ -210,6 +216,7 @@ async function startCam() {
       await new Promise(r => setTimeout(r, 400));
     }
   }
+  if (!stream && !err) err = new Error("camera");
   if (err) {
     const n = err.name;
     const why = !navigator.mediaDevices ? "このページではカメラを使えません。https のページをブラウザで直接開いてください。"
@@ -367,7 +374,7 @@ function drawGuide(g, c) {
 }
 function updateHud(c) {
   const chip = (t, v) => `<span class="chip ${v === null ? "" : v ? "ok" : "ng"}">${t}</span>`;
-  $("chips").innerHTML = `<span class="chip t">${SIDE === "right" ? "右" : "左"}側面</span>`
+  $("chips").innerHTML = `<span class="chip t">${SIDE === "right" ? "右" : "左"}側面</span><span class="chip">${$("video").videoWidth}×${$("video").videoHeight}</span>`
     + chip("水平 " + (tilt.has ? `${tilt.roll.toFixed(1)}° / ${tilt.pitch.toFixed(1)}°` : "–"), c.level)
     + chip("頭", st ? c.top : false) + chip("足", st ? c.bottom : false) + chip("中心", st ? c.center : false) + chip("真横", c.orient);
   $("hint").textContent = hint(c);
