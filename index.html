@@ -235,6 +235,8 @@ $("shot").onclick = () => capture();
 $("bAuto").onclick = () => { auto = !auto; $("bAuto").classList.toggle("on", auto); };
 
 // 画像を、重力の向きが真下になるように回して測る（左右の傾きの補正）
+// 写真は、書き込み画面（スマホの画面）と同じ縦横比で、左右の中央を残して切り取る（縦いっぱいに大きく見せるため）
+const cropW = (vw, vh) => Math.min(vw, Math.round(vh * innerWidth / innerHeight));
 const rollRad = () => (tilt.has ? tilt.roll : 0) * Math.PI / 180;
 function rotPt(p, cx, cy, th) {
   const dx = p.x - cx, dy = p.y - cy, c = Math.cos(th), s = Math.sin(th);
@@ -314,6 +316,10 @@ function drawGuide(g, c) {
   const X = x => ox + x * dw, Y = y => oy + y * dh;
   const OK = "#5fd38d", NG = "rgba(255,255,255,.85)";
   const cx = X(0.5), cy = Y(0.5);
+  { // 写真として残る範囲の外を暗くする
+    const vw0 = $("video").videoWidth, vh0 = $("video").videoHeight, f = cropW(vw0, vh0) / vw0;
+    if (f < 0.999) { const m = dw * (1 - f) / 2; ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(ox, oy, m, dh); ctx.fillRect(ox + dw - m, oy, m, dh); }
+  }
   ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([]); ctx.strokeStyle = "rgba(255,255,255,.3)";
   line(ox, cy, ox + dw, cy);
   ctx.strokeStyle = c.center ? OK : "rgba(255,255,255,.3)"; ctx.lineWidth = (c.center ? 3 : 1.2) * dpr;
@@ -431,7 +437,9 @@ function capture(c) {
     const lmC = st.lm.map(q => { const p = rotPt({x: q[0] * vw, y: q[1] * vh}, vw / 2, vh / 2, th); return [p.x / vw, p.y / vh, q[2], q[3]]; });
     markPhoto(marked.getContext("2d"), vw, vh, lmC);
   }
-  PH = {clean, marked, w: vw, h: vh};
+  const cw = cropW(vw, vh), x0 = Math.round((vw - cw) / 2);
+  const cut = src => { if (!src) return null; const d = document.createElement("canvas"); d.width = cw; d.height = vh; d.getContext("2d").drawImage(src, x0, 0, cw, vh, 0, 0, cw, vh); return d; };
+  PH = {clean: cut(clean), marked: cut(marked), w: cw, h: vh};
   const f = $("flash"); f.style.opacity = .8; setTimeout(() => f.style.opacity = 0, 120);
   lastShot = performance.now(); okSince = 0;
   if (!st) showMsg("人物を検出できなかったので、補助線なしの写真です", 2500);
