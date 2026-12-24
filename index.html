@@ -40,14 +40,15 @@ video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 /* 写真に書く画面 */
 #pen{position:fixed;inset:0;background:#1b1b1b;color:#fff;display:none;z-index:15;flex-direction:column}
 #pen.on{display:flex}
-#top{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px}
-#top button{white-space:nowrap;min-height:40px;font-size:14px;padding:0 12px;background:#333;color:#fff;border-color:#555}
+#pen{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#top{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 6px) 8px 14px;background:linear-gradient(rgba(0,0,0,.65),transparent)}
+#top button{white-space:nowrap;min-height:40px;font-size:14px;padding:0 12px;background:rgba(40,40,40,.85);color:#fff;border-color:#666}
 #top button.on{background:#fff;color:#111}
-#stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:0 6px}
-#view{touch-action:none;background:#000;border-radius:6px;max-width:100%;max-height:100%;cursor:crosshair}
-#tools{padding:8px 10px calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;gap:8px;background:#242424}
+#stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0}
+#view{touch-action:none;background:#000;cursor:crosshair}
+#tools{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:18px 8px calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;gap:6px;background:linear-gradient(transparent,rgba(0,0,0,.72) 30%)}
 #tools .r{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-#tools button{min-height:44px;background:#333;color:#fff;border-color:#555;font-size:14px;padding:0 12px}
+#tools button{min-height:44px;background:rgba(40,40,40,.88);color:#fff;border-color:#666;font-size:14px;padding:0 12px}
 #tools button.on{background:#fff;color:#111;font-weight:700}
 .col{width:52px;padding:0!important;border-width:3px!important}
 .col i{display:block;width:26px;height:26px;border-radius:50%;border:2px solid #fff}
@@ -453,8 +454,8 @@ function openPen() {
   requestAnimationFrame(() => { fitView(); render(); });
 }
 function fitView() {
-  const st0 = $("stage"), pad = 6;
-  const aw = st0.clientWidth - pad * 2, ah = st0.clientHeight;
+  const st0 = $("stage");
+  const aw = st0.clientWidth, ah = st0.clientHeight; // 画面いっぱい（上下の道具は写真の上に重ねて表示）
   const s = Math.min(aw / PH.w, ah / PH.h);
   const cssW = Math.floor(PH.w * s), cssH = Math.floor(PH.h * s), dpr = Math.min(devicePixelRatio || 1, 2);
   view.style.width = cssW + "px"; view.style.height = cssH + "px";
