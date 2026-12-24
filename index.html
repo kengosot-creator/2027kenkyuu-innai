@@ -72,6 +72,14 @@ video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
     <p class="sub">全員同じ側で撮ると、見比べやすくなります。</p>
   </div>
 
+  <div class="card">
+    <h3>姿勢モデル</h3>
+    <label>使うモデル：
+      <select id="model"><option value="full">full（精度が高い・少し重い）</option><option value="lite">lite（軽い・以前の版と同じ）</option></select>
+    </label>
+    <p class="sub">どちらも無料で、写真やデータは外に送りません。動きが重いときは lite に戻してください。</p>
+  </div>
+
   <button class="main" id="start" style="width:100%;min-height:56px;font-size:18px">横から撮影する</button>
 
   <p class="note">撮った写真はこの端末の画面に一時的に表示するだけで、保存も送信もしません。「画像にして送る」を押したときだけ、書き込み済みの画像を共有画面（プリンタのアプリなど）へ渡します。端末のアルバムなどには保存しません。「終わる」を押すか、画面を閉じると消えます。名前などの入力もありません。<br>
@@ -126,7 +134,10 @@ video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 <script>
 window.addEventListener("error", e => showMsg("エラー：" + e.message, 4000));
 const VERSION = "2026-12-24a";
-const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const MODELS = {
+  full: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+  lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+};
 const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const WASM = LIB + "/wasm";
 // 撮影の目標位置（画像の高さに対する割合）と許容範囲：訪問リハの研究用アプリと同じ
@@ -152,7 +163,12 @@ const KEY = "posture_pen_v1";
 let SIDE = "right";
 try { SIDE = (JSON.parse(localStorage.getItem(KEY)) || {}).side || "right"; } catch (e) {}
 $("side").value = SIDE;
-$("side").onchange = () => { SIDE = $("side").value; try { localStorage.setItem(KEY, JSON.stringify({side: SIDE})); } catch (e) {} };
+let MODEL_KIND = "full";
+try { const m = (JSON.parse(localStorage.getItem(KEY)) || {}).model; if (m === "lite" || m === "full") MODEL_KIND = m; } catch (e) {}
+$("model").value = MODEL_KIND;
+const saveSet = () => { try { localStorage.setItem(KEY, JSON.stringify({side: SIDE, model: MODEL_KIND})); } catch (e) {} };
+$("side").onchange = () => { SIDE = $("side").value; saveSet(); };
+$("model").onchange = () => { MODEL_KIND = $("model").value; pose = null; saveSet(); }; // 次の撮影から、選んだモデルを読み込み直す
 
 /* ---------- カメラと姿勢推定 ---------- */
 let pose = null, stream = null, running = false, st = null, okSince = 0, lastShot = 0, lastHud = 0, lastT = -1, nextDetect = 0;
@@ -179,7 +195,7 @@ async function loadModel() {
     if (!lib || !lib.PoseLandmarker) throw new Error("lib");
     const {PoseLandmarker, FilesetResolver} = lib;
     const fs = await FilesetResolver.forVisionTasks(WASM);
-    const opt = d => ({baseOptions: {modelAssetPath: MODEL, delegate: d}, runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: false});
+    const opt = d => ({baseOptions: {modelAssetPath: MODELS[MODEL_KIND], delegate: d}, runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: false});
     try { pose = await PoseLandmarker.createFromOptions(fs, opt("GPU")); }
     catch (e) { pose = await PoseLandmarker.createFromOptions(fs, opt("CPU")); }
     hideMsg();
@@ -374,7 +390,7 @@ function drawGuide(g, c) {
 }
 function updateHud(c) {
   const chip = (t, v) => `<span class="chip ${v === null ? "" : v ? "ok" : "ng"}">${t}</span>`;
-  $("chips").innerHTML = `<span class="chip t">${SIDE === "right" ? "右" : "左"}側面</span><span class="chip">${$("video").videoWidth}×${$("video").videoHeight}</span>`
+  $("chips").innerHTML = `<span class="chip t">${SIDE === "right" ? "右" : "左"}側面</span><span class="chip">${$("video").videoWidth}×${$("video").videoHeight}・${MODEL_KIND}</span>`
     + chip("水平 " + (tilt.has ? `${tilt.roll.toFixed(1)}° / ${tilt.pitch.toFixed(1)}°` : "–"), c.level)
     + chip("頭", st ? c.top : false) + chip("足", st ? c.bottom : false) + chip("中心", st ? c.center : false) + chip("真横", c.orient);
   $("hint").textContent = hint(c);
